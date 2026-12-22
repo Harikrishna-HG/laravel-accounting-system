@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Domain\Accounting\DocumentPostings;
 use App\Http\Controllers\Controller;
 use App\Models\Expense;
 use App\Models\Supplier;
-use App\Models\Transaction;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ExpenseController extends Controller
 {
+    /**
+     * Fields whose change alters the ledger entry of an expense.
+     */
+    private const POSTED_FIELDS = ['category', 'amount', 'expense_date', 'payment_method'];
+
+    public function __construct(private readonly DocumentPostings $postings) {}
+
     public function index(Request $request)
     {
         $query = Expense::query();
@@ -50,7 +56,7 @@ class ExpenseController extends Controller
         $validated = $request->validate([
             'category' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'expense_date' => 'required|date',
             'payment_method' => 'nullable|string|max:50',
             'reference' => 'nullable|string|max:255',
@@ -78,19 +84,7 @@ class ExpenseController extends Controller
                 'receipt' => $receiptPath,
             ]);
 
-            Transaction::create([
-                'transaction_number' => Transaction::generateTransactionNumber(),
-                'user_id' => Auth::id(),
-                'type' => 'expense',
-                'category' => $validated['category'],
-                'description' => $validated['description'] ?? "Expense {$expense->expense_number}",
-                'debit' => $validated['amount'],
-                'credit' => 0,
-                'balance' => -$validated['amount'],
-                'transaction_date' => $validated['expense_date'],
-                'reference_type' => Expense::class,
-                'reference_id' => $expense->id,
-            ]);
+            $this->postings->expense($expense);
         });
 
         return redirect()->route('accounting.expenses.index')
@@ -109,7 +103,7 @@ class ExpenseController extends Controller
         $validated = $request->validate([
             'category' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'expense_date' => 'required|date',
             'payment_method' => 'nullable|string|max:50',
             'reference' => 'nullable|string|max:255',
@@ -125,18 +119,12 @@ class ExpenseController extends Controller
         DB::transaction(function () use ($validated, $expense) {
             $expense->update($validated);
 
-            // Sync the linked ledger row model-by-model so the audit hook sees it.
-            Transaction::where('reference_type', Expense::class)
-                ->where('reference_id', $expense->id)
-                ->get()
-                ->each(fn (Transaction $transaction) => $transaction->update([
-                    'category' => $validated['category'],
-                    'description' => $validated['description'] ?? "Expense {$expense->expense_number}",
-                    'debit' => $validated['amount'],
-                    'credit' => 0,
-                    'balance' => -$validated['amount'],
-                    'transaction_date' => $validated['expense_date'],
-                ]));
+            // A posted journal never changes: cancel the old entry and post the
+            // expense as it now stands.
+            if ($expense->wasChanged(self::POSTED_FIELDS) || ! $this->postings->isPosted($expense)) {
+                $this->postings->reverse($expense, 'expense edited');
+                $this->postings->expense($expense);
+            }
         });
 
         return redirect()->route('accounting.expenses.index')
@@ -146,12 +134,8 @@ class ExpenseController extends Controller
     public function destroy(Expense $expense)
     {
         DB::transaction(function () use ($expense) {
-            // Soft-delete the linked ledger row so the deletion itself is auditable
-            // and no posted entry is ever physically removed.
-            Transaction::where('reference_type', Expense::class)
-                ->where('reference_id', $expense->id)
-                ->get()
-                ->each(fn (Transaction $transaction) => $transaction->delete());
+            // The ledger keeps the original entry and records its reversal.
+            $this->postings->reverse($expense, 'expense deleted');
 
             $expense->delete();
         });

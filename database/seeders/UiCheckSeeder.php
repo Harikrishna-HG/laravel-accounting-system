@@ -18,6 +18,13 @@ class UiCheckSeeder extends Seeder
 {
     public function run(): void
     {
+        // Fake records and a known password: development only.
+        if (app()->isProduction()) {
+            $this->command?->warn('UiCheckSeeder only runs outside production.');
+
+            return;
+        }
+
         $this->call(RoleAndPermissionSeeder::class);
 
         $role = \App\Models\Role::where('slug', 'admin')->first()

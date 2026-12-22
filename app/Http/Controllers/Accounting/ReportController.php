@@ -31,7 +31,7 @@ class ReportController extends Controller
         $netProfit = $revenue - $expenses;
 
         $driver = \Illuminate\Support\Facades\DB::getDriverName();
-        $monthExpr = $driver === 'sqlite' ? "strftime('%Y-%m', invoice_date)" : "DATE_FORMAT(invoice_date, '%Y-%m')";
+        $monthExpr = $this->monthExpression($driver, 'invoice_date');
 
         $revenueByMonth = Invoice::where('status', 'paid')
             ->whereBetween('invoice_date', [$from, $to])
@@ -40,7 +40,7 @@ class ReportController extends Controller
             ->orderBy('month')
             ->pluck('total', 'month');
 
-        $expenseMonthExpr = $driver === 'sqlite' ? "strftime('%Y-%m', expense_date)" : "DATE_FORMAT(expense_date, '%Y-%m')";
+        $expenseMonthExpr = $this->monthExpression($driver, 'expense_date');
 
         $expensesByMonth = Expense::whereBetween('expense_date', [$from, $to])
             ->selectRaw("$expenseMonthExpr as month, SUM(amount) as total")
@@ -58,5 +58,17 @@ class ReportController extends Controller
             'from', 'to', 'revenue', 'expenses', 'netProfit',
             'revenueByMonth', 'expensesByMonth', 'expensesByCategory'
         ));
+    }
+
+    /**
+     * SQL that turns a date column into "YYYY-MM" on each supported database.
+     */
+    private function monthExpression(string $driver, string $column): string
+    {
+        return match ($driver) {
+            'sqlite' => "strftime('%Y-%m', {$column})",
+            'pgsql' => "to_char({$column}, 'YYYY-MM')",
+            default => "DATE_FORMAT({$column}, '%Y-%m')",
+        };
     }
 }

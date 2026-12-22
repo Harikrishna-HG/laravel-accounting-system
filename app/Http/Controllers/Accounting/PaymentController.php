@@ -2,17 +2,24 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Domain\Accounting\DocumentPostings;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Payment;
-use App\Models\Transaction;
+use Brick\Math\BigDecimal;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
+    /**
+     * Fields whose change alters the ledger entry of a payment.
+     */
+    private const POSTED_FIELDS = ['type', 'amount', 'payment_method', 'payment_date', 'invoice_id', 'client_id', 'supplier_id'];
+
+    public function __construct(private readonly DocumentPostings $postings) {}
+
     public function index(Request $request)
     {
         $query = Payment::with('invoice');
@@ -53,7 +60,7 @@ class PaymentController extends Controller
         $validated = $request->validate([
             'invoice_id' => 'nullable|exists:invoices,id',
             'client_id' => 'nullable|exists:clients,id',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'payment_method' => 'nullable|string|max:50',
             'reference' => 'nullable|string|max:255',
             'payment_date' => 'required|date',
@@ -76,19 +83,7 @@ class PaymentController extends Controller
             $this->applyPaymentToInvoice($validated['invoice_id'] ?? null, $validated['amount']);
             $this->adjustClientBalanceFromPayment($validated['invoice_id'] ?? null, $validated['amount'], 'decrement');
 
-            Transaction::create([
-                'transaction_number' => Transaction::generateTransactionNumber(),
-                'user_id' => Auth::id(),
-                'type' => 'payment',
-                'category' => 'payment_received',
-                'description' => "Payment {$payment->payment_number} received",
-                'debit' => $validated['amount'],
-                'credit' => 0,
-                'balance' => $validated['amount'],
-                'transaction_date' => $validated['payment_date'],
-                'reference_type' => Payment::class,
-                'reference_id' => $payment->id,
-            ]);
+            $this->postings->payment($payment);
         });
 
         return redirect()->route('accounting.payments.index')
@@ -114,7 +109,7 @@ class PaymentController extends Controller
         $validated = $request->validate([
             'invoice_id' => 'nullable|exists:invoices,id',
             'client_id' => 'nullable|exists:clients,id',
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => 'required|numeric|min:0.01|decimal:0,2',
             'payment_method' => 'nullable|string|max:50',
             'reference' => 'nullable|string|max:255',
             'payment_date' => 'required|date',
@@ -128,23 +123,19 @@ class PaymentController extends Controller
             $payment->update($validated);
 
             // Reverse old payment effect
-            $this->applyPaymentToInvoice($oldInvoiceId, -$oldAmount);
+            $this->applyPaymentToInvoice($oldInvoiceId, (string) BigDecimal::of($oldAmount)->negated());
             $this->adjustClientBalanceFromPayment($oldInvoiceId, $oldAmount, 'increment');
 
             // Apply new payment effect
             $this->applyPaymentToInvoice($validated['invoice_id'] ?? null, $validated['amount']);
             $this->adjustClientBalanceFromPayment($validated['invoice_id'] ?? null, $validated['amount'], 'decrement');
 
-            // Sync the linked ledger row model-by-model so the audit hook sees it.
-            Transaction::where('reference_type', Payment::class)
-                ->where('reference_id', $payment->id)
-                ->get()
-                ->each(fn (Transaction $transaction) => $transaction->update([
-                    'debit' => $validated['amount'],
-                    'credit' => 0,
-                    'balance' => $validated['amount'],
-                    'transaction_date' => $validated['payment_date'],
-                ]));
+            // A posted journal never changes: cancel the old entry and post the
+            // payment as it now stands.
+            if ($payment->wasChanged(self::POSTED_FIELDS) || ! $this->postings->isPosted($payment)) {
+                $this->postings->reverse($payment, 'payment edited');
+                $this->postings->payment($payment->refresh());
+            }
         });
 
         return redirect()->route('accounting.payments.index')
@@ -158,15 +149,11 @@ class PaymentController extends Controller
             $amount = $payment->amount;
 
             // Reverse payment effect
-            $this->applyPaymentToInvoice($invoiceId, -$amount);
+            $this->applyPaymentToInvoice($invoiceId, (string) BigDecimal::of($amount)->negated());
             $this->adjustClientBalanceFromPayment($invoiceId, $amount, 'increment');
 
-            // Soft-delete the linked ledger row so the deletion itself is auditable
-            // and no posted entry is ever physically removed.
-            Transaction::where('reference_type', Payment::class)
-                ->where('reference_id', $payment->id)
-                ->get()
-                ->each(fn (Transaction $transaction) => $transaction->delete());
+            // The ledger keeps the original entry and records its reversal.
+            $this->postings->reverse($payment, 'payment deleted');
 
             $payment->delete();
         });
@@ -175,9 +162,9 @@ class PaymentController extends Controller
             ->with('success', 'Payment deleted successfully.');
     }
 
-    private function applyPaymentToInvoice(?int $invoiceId, float $amount): void
+    private function applyPaymentToInvoice(?int $invoiceId, float|string $amount): void
     {
-        if (! $invoiceId || $amount == 0) {
+        if (! $invoiceId || BigDecimal::of($amount)->isZero()) {
             return;
         }
 
@@ -186,22 +173,14 @@ class PaymentController extends Controller
             return;
         }
 
-        $newPaid = max(0, $invoice->paid_amount + $amount);
-        $newDue = max(0, $invoice->total - $newPaid);
-
-        if ($newPaid <= 0) {
-            $status = 'unpaid';
-        } elseif ($newPaid >= $invoice->total) {
-            $status = 'paid';
-        } else {
-            $status = 'partial';
+        $newPaid = BigDecimal::of($invoice->paid_amount)->plus($amount);
+        if ($newPaid->isNegative()) {
+            $newPaid = BigDecimal::zero();
         }
 
-        $invoice->update([
-            'paid_amount' => $newPaid,
-            'due_amount' => $newDue,
-            'status' => $status,
-        ]);
+        // Only settlement columns change; the issued invoice itself cannot.
+        $invoice->update(['paid_amount' => (string) $newPaid->toScale(2)]);
+        $invoice->settle();
     }
 
     private function adjustClientBalanceFromPayment(?int $invoiceId, float $amount, string $operation): void

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Accounting\AccountingDashboardController;
 use App\Http\Controllers\Accounting\ClientController as AccountingClientController;
+use App\Http\Controllers\Accounting\CreditNoteController as AccountingCreditNoteController;
 use App\Http\Controllers\Accounting\ExpenseController as AccountingExpenseController;
 use App\Http\Controllers\Accounting\InvoiceController as AccountingInvoiceController;
 use App\Http\Controllers\Accounting\PaymentController as AccountingPaymentController;
@@ -81,14 +82,18 @@ Route::middleware(['auth', 'permission:dashboard.view'])->group(function () {
         });
 
         Route::middleware('permission:invoices.manage')->group(function () {
+            // Issued invoices are tax documents: there are deliberately no edit,
+            // update or delete routes. Corrections are made with a credit note.
             Route::get('/invoices', [AccountingInvoiceController::class, 'index'])->name('invoices.index');
             Route::get('/invoices/create', [AccountingInvoiceController::class, 'create'])->name('invoices.create');
             Route::post('/invoices', [AccountingInvoiceController::class, 'store'])->name('invoices.store');
             Route::get('/invoices/{invoice}', [AccountingInvoiceController::class, 'show'])->name('invoices.show');
-            Route::get('/invoices/{invoice}/edit', [AccountingInvoiceController::class, 'edit'])->name('invoices.edit');
-            Route::put('/invoices/{invoice}', [AccountingInvoiceController::class, 'update'])->name('invoices.update');
-            Route::delete('/invoices/{invoice}', [AccountingInvoiceController::class, 'destroy'])->name('invoices.destroy');
             Route::get('/invoices/{invoice}/print', [AccountingInvoiceController::class, 'print'])->name('invoices.print');
+
+            Route::get('/invoices/{invoice}/credit-notes/create', [AccountingCreditNoteController::class, 'create'])->name('invoices.credit-notes.create');
+            Route::post('/invoices/{invoice}/credit-notes', [AccountingCreditNoteController::class, 'store'])->name('invoices.credit-notes.store');
+            Route::get('/credit-notes', [AccountingCreditNoteController::class, 'index'])->name('credit-notes.index');
+            Route::get('/credit-notes/{creditNote}', [AccountingCreditNoteController::class, 'show'])->name('credit-notes.show');
         });
 
         Route::middleware('permission:payments.manage')->group(function () {

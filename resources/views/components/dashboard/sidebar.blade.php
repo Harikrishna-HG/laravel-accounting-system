@@ -67,7 +67,7 @@
             @endif
             @if(auth()->user()->hasPermission('invoices.manage'))
             <li class="menu-item">
-                <a href="{{ route('accounting.invoices.index') }}" class="menu-link {{ request()->routeIs('accounting.invoices.*') ? 'active' : '' }}">
+                <a href="{{ route('accounting.invoices.index') }}" class="menu-link {{ request()->routeIs('accounting.invoices.*', 'accounting.credit-notes.*') ? 'active' : '' }}">
                     <span class="menu-icon"><i class="fas fa-file-invoice"></i></span>
                     <span class="menu-text">Invoices</span>
                 </a>

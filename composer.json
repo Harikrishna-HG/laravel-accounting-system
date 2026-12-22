@@ -12,6 +12,7 @@
     "require": {
         "php": "^8.2",
         "barryvdh/laravel-dompdf": "^3.1",
+        "brick/math": "^0.14.8",
         "laravel/framework": "^12.0",
         "mallardduck/blade-lucide-icons": "^1.26",
         "nutandc/nepali-date-converter": "^1.1"
@@ -67,9 +68,6 @@
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
-        ],
-        "post-install-cmd": [
-            "@php artisan optimize --ansi"
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""

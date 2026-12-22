@@ -13,7 +13,12 @@ trait Auditable
         static::created(fn ($model) => $model->writeAudit('created'));
         static::updated(fn ($model) => $model->writeAudit('updated'));
         static::deleted(fn ($model) => $model->writeAudit('deleted'));
-        static::restored(fn ($model) => $model->writeAudit('restored'));
+
+        // Only soft-deletable models have a "restored" event. Immutable documents
+        // such as credit notes are audited without one.
+        if (method_exists(static::class, 'restored')) {
+            static::restored(fn ($model) => $model->writeAudit('restored'));
+        }
     }
 
     public function auditLogs(): MorphMany

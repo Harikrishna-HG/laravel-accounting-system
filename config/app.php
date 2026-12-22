@@ -56,6 +56,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted Proxies
+    |--------------------------------------------------------------------------
+    |
+    | When a reverse proxy or load balancer terminates HTTPS in front of the
+    | app, list its addresses here (comma separated, CIDR allowed), or "*"
+    | when the app can only be reached through the proxy. Its X-Forwarded-*
+    | headers then give the real scheme, host and client IP, which the login
+    | throttle and the audit log rely on. Leave empty when nothing sits in
+    | front of the bundled web server.
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

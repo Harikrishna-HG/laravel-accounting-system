@@ -3,7 +3,7 @@
 use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\Role;
-use App\Models\Transaction;
+use App\Models\JournalEntry;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -225,13 +225,13 @@ it('attributes a new ledger row to the acting user', function () {
         ],
     ])->assertRedirect('/accounting/invoices');
 
-    $transaction = Transaction::latest('id')->first();
+    // The ledger is now double-entry: the journal entry records who posted it.
+    $entry = JournalEntry::latest('id')->first();
 
-    expect($transaction)->not->toBeNull()
-        ->and($transaction->user_id)->toBe($user->id);
+    expect($entry)->not->toBeNull()
+        ->and($entry->posted_by)->toBe($user->id);
 
-    expect(AuditLog::where('event', 'invoice.created')->exists())->toBeTrue()
-        ->and(AuditLog::where('event', 'transaction.created')->exists())->toBeTrue();
+    expect(AuditLog::where('event', 'invoice.created')->where('user_id', $user->id)->exists())->toBeTrue();
 });
 
 // =========================================================================
@@ -244,8 +244,9 @@ it('refuses to update an existing audit row', function () {
 
     $log = AuditLog::create(['event' => 'test.manual', 'description' => 'original']);
 
-    expect(fn () => DB::table('audit_logs')->where('id', $log->id)->update(['description' => 'tampered']))
-        ->toThrow(Illuminate\Database\QueryException::class);
+    // Inside a savepoint: PostgreSQL aborts the surrounding transaction on error.
+    expect(fn () => DB::transaction(fn () => DB::table('audit_logs')->where('id', $log->id)->update(['description' => 'tampered'])))
+        ->toThrow(Illuminate\Database\QueryException::class, 'append-only');
 });
 
 it('refuses to delete an audit row', function () {
@@ -254,8 +255,8 @@ it('refuses to delete an audit row', function () {
 
     $log = AuditLog::create(['event' => 'test.manual', 'description' => 'original']);
 
-    expect(fn () => DB::table('audit_logs')->where('id', $log->id)->delete())
-        ->toThrow(Illuminate\Database\QueryException::class);
+    expect(fn () => DB::transaction(fn () => DB::table('audit_logs')->where('id', $log->id)->delete()))
+        ->toThrow(Illuminate\Database\QueryException::class, 'append-only');
 
     expect(AuditLog::whereKey($log->id)->exists())->toBeTrue();
 });

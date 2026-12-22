@@ -22,6 +22,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Document numbering
+    |--------------------------------------------------------------------------
+    |
+    | Each series restarts at 000001 on Shrawan 1, the start of every Nepali
+    | fiscal year, so an invoice is identified by its number and fiscal year
+    | together (e.g. INV-000412, FY 2083/84). Numbers are allocated without gaps
+    | by App\Domain\Platform\SequenceAllocator. Changing a series mid-year starts
+    | a new sequence.
+    |
+    */
+
+    'numbering' => [
+        'invoice_series' => env('INVOICE_SERIES', 'INV'),
+        'credit_note_series' => env('CREDIT_NOTE_SERIES', 'CN'),
+        'journal_series' => env('JOURNAL_SERIES', 'JV'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | PDF fonts
     |--------------------------------------------------------------------------
     |

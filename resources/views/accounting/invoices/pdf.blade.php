@@ -72,6 +72,7 @@
             <td style="width: 45%;" class="right meta">
                 <div class="invoice-title">INVOICE</div>
                 <div class="invoice-number">{{ $invoice->invoice_number }}</div>
+                @if($invoice->fiscalYear)<div class="meta-row"><span class="meta-label">Fiscal Year</span>{{ $invoice->fiscalYear->name }}</div>@endif
                 <div class="meta-row"><span class="meta-label">Date (AD)</span>{{ $invoice->invoice_date->format('Y-m-d') }}</div>
                 <div class="meta-row"><span class="meta-label">मिति (BS)</span>{{ \App\Support\NepaliDate::format($invoice->invoice_date) }}</div>
                 @if($invoice->due_date)

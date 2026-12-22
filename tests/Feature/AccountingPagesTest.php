@@ -83,6 +83,7 @@ it('renders every accounting index page', function (string $path) {
     '/accounting/expenses',
     '/accounting/purchase-orders',
     '/accounting/transactions',
+    '/accounting/credit-notes',
     '/accounting/reports',
     // /accounting/reports/profit-loss is excluded: ReportController uses MySQL-only
     // DATE_FORMAT(), so it cannot run against the sqlite test connection.
@@ -97,6 +98,7 @@ it('renders every accounting detail page', function (string $path, string $key) 
     ['/accounting/suppliers/:id', 'supplier'],
     ['/accounting/invoices/:id', 'invoice'],
     ['/accounting/invoices/:id/print', 'invoice'],
+    ['/accounting/invoices/:id/credit-notes/create', 'invoice'],
     ['/accounting/payments/:id', 'payment'],
     ['/accounting/purchase-orders/:id', 'order'],
 ]);
@@ -123,7 +125,6 @@ it('renders edit forms for existing records', function (string $path, string $ke
     ['/accounting/products/:id/edit', 'product'],
     ['/accounting/clients/:id/edit', 'client'],
     ['/accounting/suppliers/:id/edit', 'supplier'],
-    ['/accounting/invoices/:id/edit', 'invoice'],
     ['/accounting/payments/:id/edit', 'payment'],
     ['/accounting/purchase-orders/:id/edit', 'order'],
 ]);

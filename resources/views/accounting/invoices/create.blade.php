@@ -24,7 +24,7 @@
                 <div class="form-group"><label>Invoice Date <span class="required">*</span></label><input type="date" name="invoice_date" value="{{ old('invoice_date', date('Y-m-d')) }}" required>@error('invoice_date')<span class="field-error">{{ $message }}</span>@enderror</div>
                 <div class="form-group"><label>Due Date</label><input type="date" name="due_date" value="{{ old('due_date') }}">@error('due_date')<span class="field-error">{{ $message }}</span>@enderror</div>
                 <div class="form-group"><label>Discount (Rs.)</label><input type="number" step="0.01" name="discount" id="discount" value="{{ old('discount', 0) }}" oninput="calculateTotal()">@error('discount')<span class="field-error">{{ $message }}</span>@enderror</div>
-                <div class="form-group"><label>Tax Type</label><select name="tax_type" id="taxType" onchange="calculateTotal()"><option value="none" {{ old('tax_type') == 'none' ? 'selected' : '' }}>No Tax</option><option value="vat" {{ old('tax_type') == 'vat' ? 'selected' : '' }}>VAT (13%)</option><option value="service" {{ old('tax_type') == 'service' ? 'selected' : '' }}>Service Charge (5%)</option></select></div>
+                <div class="form-group"><label>Tax Type</label><select name="tax_type" id="taxType" onchange="calculateTotal()"><option value="none" {{ old('tax_type') == 'none' ? 'selected' : '' }}>No Tax</option><option value="vat" {{ old('tax_type') == 'vat' ? 'selected' : '' }}>VAT (13%)</option></select></div>
                 <div class="form-group"><label>Payment Method</label><select name="payment_method"><option value="">— Select —</option><option value="cash" {{ old('payment_method')=='cash'?'selected':'' }}>Cash</option><option value="bank" {{ old('payment_method')=='bank'?'selected':'' }}>Bank Transfer</option><option value="cheque" {{ old('payment_method')=='cheque'?'selected':'' }}>Cheque</option><option value="mobile" {{ old('payment_method')=='mobile'?'selected':'' }}>Mobile Banking</option><option value="card" {{ old('payment_method')=='card'?'selected':'' }}>Card Payment</option></select></div>
                 <div class="form-group full-width"><label>Notes</label><textarea name="notes" rows="2">{{ old('notes') }}</textarea></div>
             </div>
@@ -86,22 +86,22 @@ function fillClientData() {
     }
 }
 function calculateTotal() {
+    // Preview only, in whole paisa like the server's calculation; the server
+    // recalculates exactly when the invoice is saved.
+    const paisa = value => Math.round((parseFloat(value) || 0) * 100);
     let subtotal = 0;
     document.querySelectorAll('.item-row').forEach(row => {
-        const qty = parseFloat(row.querySelector('.quantity').value) || 0;
-        const price = parseFloat(row.querySelector('.price').value) || 0;
-        subtotal += qty * price;
+        const qty = parseInt(row.querySelector('.quantity').value, 10) || 0;
+        subtotal += qty * paisa(row.querySelector('.price').value);
     });
-    const discount = parseFloat(document.getElementById('discount').value) || 0;
+    const discount = paisa(document.getElementById('discount').value);
     const taxable = subtotal - discount;
-    const taxType = document.getElementById('taxType').value;
-    let tax = 0;
-    if (taxType === 'vat') tax = taxable * 0.13;
-    else if (taxType === 'service') tax = taxable * 0.05;
+    const tax = document.getElementById('taxType').value === 'vat' ? Math.round(taxable * 13 / 100) : 0;
     const total = taxable + tax;
-    document.getElementById('subtotalDisplay').textContent = 'Rs. ' + subtotal.toFixed(2);
-    document.getElementById('taxDisplay').textContent = 'Rs. ' + tax.toFixed(2);
-    document.getElementById('totalDisplay').textContent = 'Rs. ' + total.toFixed(2);
+    const rupees = p => 'Rs. ' + (p / 100).toFixed(2);
+    document.getElementById('subtotalDisplay').textContent = rupees(subtotal);
+    document.getElementById('taxDisplay').textContent = rupees(tax);
+    document.getElementById('totalDisplay').textContent = rupees(total);
 }
 calculateTotal();
 </script>

@@ -11,6 +11,14 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
+        // These accounts' passwords are published in the README. A production
+        // installation creates its first account with accounting:create-admin.
+        if (app()->isProduction()) {
+            $this->command?->warn('Demo accounts are not created in production. Create the first administrator with: php artisan accounting:create-admin');
+
+            return;
+        }
+
         $roles = [
             'super-admin' => Role::where('slug', 'super-admin')->first(),
             'admin' => Role::where('slug', 'admin')->first(),
