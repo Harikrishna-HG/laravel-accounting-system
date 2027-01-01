@@ -54,7 +54,8 @@ class UserAuthController extends Controller
 
             return redirect()->back()
                 ->with('error', 'Credentials do not match our records.')
-                ->withInput();
+                // Never flash the password into the session.
+                ->withInput($request->only('email', 'remember'));
         }
 
         RateLimiter::clear($throttleKey);
@@ -113,14 +114,10 @@ class UserAuthController extends Controller
             'email' => 'required|email',
         ]);
 
-        $status = Password::sendResetLink($request->only('email'));
-
-        // Reply identically for a known and an unknown address so the endpoint
-        // cannot be used to enumerate registered users. Throttling is the only
-        // outcome that warrants a distinct message.
-        if ($status === Password::RESET_THROTTLED) {
-            return back()->withInput()->with('error', __($status));
-        }
+        // Reply identically for a known, an unknown and a throttled address so the
+        // endpoint cannot be used to enumerate registered users. Only a registered
+        // address can be throttled, so that outcome must not be visible either.
+        Password::sendResetLink($request->only('email'));
 
         return redirect()->route('login')->with('success', __('passwords.sent'));
     }

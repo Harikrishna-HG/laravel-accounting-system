@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [SetLocale::class]);
+        // Changing or resetting a password signs the account out everywhere else.
+        $middleware->authenticateSessions();
         $middleware->appendToGroup('auth', [DashboardAuth::class]);
 
         $middleware->alias([
