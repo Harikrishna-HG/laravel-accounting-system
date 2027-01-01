@@ -17,7 +17,7 @@ class UserController extends Controller
 
     public function create()
     {
-        $roles = Role::orderBy('name')->get();
+        $roles = $this->assignableRoles();
         return view('dashboard.pages.users.create', compact('roles'));
     }
 
@@ -30,6 +30,8 @@ class UserController extends Controller
             'role_id' => 'nullable|exists:roles,id',
         ]);
 
+        $this->authorizeRole(Role::find($validated['role_id'] ?? null));
+
         $validated['password'] = Hash::make($validated['password']);
 
         User::create($validated);
@@ -40,18 +42,24 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        $roles = Role::orderBy('name')->get();
+        $this->authorizeRole($user->role);
+
+        $roles = $this->assignableRoles();
         return view('dashboard.pages.users.edit', compact('user', 'roles'));
     }
 
     public function update(Request $request, User $user)
     {
+        $this->authorizeRole($user->role);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $user->id,
             'password' => 'nullable|min:8|confirmed',
             'role_id' => 'nullable|exists:roles,id',
         ]);
+
+        $this->authorizeRole(Role::find($validated['role_id'] ?? null));
 
         if ($request->filled('password')) {
             $validated['password'] = Hash::make($validated['password']);
@@ -72,9 +80,30 @@ class UserController extends Controller
                 ->with('error', 'तपाईं आफैलाई मेटाउन सक्नुहुन्न।');
         }
 
+        $this->authorizeRole($user->role);
+
         $user->delete();
 
         return redirect()->route('dashboard.users.index')
             ->with('success', 'प्रयोगकर्ता सफलतापूर्वक मेटाइयो।');
+    }
+
+    /**
+     * Roles the signed-in account may hand out.
+     */
+    private function assignableRoles()
+    {
+        return Role::with('permissions')->orderBy('name')->get()
+            ->filter(fn (Role $role) => auth()->user()->canManageAccountsWithRole($role))
+            ->values();
+    }
+
+    private function authorizeRole(?Role $role): void
+    {
+        abort_unless(
+            auth()->user()->canManageAccountsWithRole($role),
+            403,
+            'तपाईंसँग यो कार्य गर्न अनुमति छैन।'
+        );
     }
 }
