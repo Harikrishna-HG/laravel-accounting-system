@@ -13,7 +13,7 @@
             <div class="detail-row"><label>Payment Method</label><span class="value">{{ ucfirst($expense->payment_method ?? 'N/A') }}</span></div>
             <div class="detail-row"><label>Reference</label><span class="value">{{ $expense->reference ?? 'â€”' }}</span></div>
             <div class="detail-row"><label>Supplier</label><span class="value">{{ $expense->supplier?->name ?? 'N/A' }}</span></div>
-            <div class="detail-row"><label>Receipt</label><span class="value">@if($expense->receipt)<a href="{{ asset('storage/'.$expense->receipt) }}" target="_blank" class="btn btn-sm btn-primary"><i class="fas fa-file"></i> View Receipt</a>@else No receipt @endif</span></div>
+            <div class="detail-row"><label>Receipt</label><span class="value">@if($expense->receipt)<a href="{{ route('accounting.expenses.receipt', $expense) }}" target="_blank" class="btn btn-sm btn-primary"><i class="fas fa-file"></i> View Receipt</a>@else No receipt @endif</span></div>
             <div class="detail-row full-width"><label>Description</label><span class="value">{{ $expense->description ?? 'No description' }}</span></div>
             <div class="detail-row full-width"><label>Notes</label><span class="value">{{ $expense->notes ?? 'No notes' }}</span></div>
         </div>
