@@ -9,6 +9,7 @@ use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ExpenseController extends Controller
 {
@@ -45,6 +46,21 @@ class ExpenseController extends Controller
         return view('accounting.expenses.show', compact('expense'));
     }
 
+    /**
+     * Serve the receipt to permitted users only. New receipts are kept on the
+     * private disk; ones uploaded before that are still on the public disk.
+     */
+    public function receipt(Expense $expense)
+    {
+        foreach (['local', 'public'] as $disk) {
+            if ($expense->receipt && Storage::disk($disk)->exists($expense->receipt)) {
+                return Storage::disk($disk)->response($expense->receipt);
+            }
+        }
+
+        abort(404);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -61,7 +77,7 @@ class ExpenseController extends Controller
 
         $receiptPath = null;
         if ($request->hasFile('receipt')) {
-            $receiptPath = $request->file('receipt')->store('expenses/receipts', 'public');
+            $receiptPath = $request->file('receipt')->store('expenses/receipts', 'local');
         }
 
         DB::transaction(function () use ($validated, $receiptPath) {
@@ -119,7 +135,7 @@ class ExpenseController extends Controller
         ]);
 
         if ($request->hasFile('receipt')) {
-            $validated['receipt'] = $request->file('receipt')->store('expenses/receipts', 'public');
+            $validated['receipt'] = $request->file('receipt')->store('expenses/receipts', 'local');
         }
 
         DB::transaction(function () use ($validated, $expense) {

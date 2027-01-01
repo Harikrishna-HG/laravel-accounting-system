@@ -14,7 +14,7 @@
                 <div class="form-group"><label>Supplier</label><select name="supplier_id"><option value="">— None —</option>@foreach($suppliers as $s)<option value="{{ $s->id }}" {{ $expense->supplier_id==$s->id?'selected':'' }}>{{ $s->name }}</option>@endforeach</select></div>
                 <div class="form-group full-width"><label>Description</label><textarea name="description" rows="2">{{ old('description', $expense->description) }}</textarea></div>
                 <div class="form-group full-width"><label>Notes</label><textarea name="notes" rows="2">{{ old('notes', $expense->notes) }}</textarea></div>
-                <div class="form-group full-width"><label>Receipt</label><input type="file" name="receipt" accept="image/*,.pdf">@if($expense->receipt)<p class="hint">Current: <a href="{{ asset('storage/'.$expense->receipt) }}" target="_blank" style="color:#CD2737;">View receipt</a></p>@endif@error('receipt')<span class="field-error">{{ $message }}</span>@enderror</div>
+                <div class="form-group full-width"><label>Receipt</label><input type="file" name="receipt" accept="image/*,.pdf">@if($expense->receipt)<p class="hint">Current: <a href="{{ route('accounting.expenses.receipt', $expense) }}" target="_blank" style="color:#CD2737;">View receipt</a></p>@endif@error('receipt')<span class="field-error">{{ $message }}</span>@enderror</div>
             </div>
             <div class="form-actions"><button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Update Expense</button><a href="{{ route('accounting.expenses.index') }}" class="btn btn-secondary">Cancel</a></div>
         </form>

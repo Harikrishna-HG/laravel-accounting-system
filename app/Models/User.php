@@ -55,6 +55,17 @@ class User extends Authenticatable
         return $role->hasPermission($permissionSlug);
     }
 
+    /**
+     * Managing roles can grant any permission, so only an account that already
+     * holds roles.manage may hand out such a role or change an account that has it.
+     */
+    public function canManageAccountsWithRole(?Role $role): bool
+    {
+        return ! $role
+            || ! ($role->slug === 'super-admin' || $role->hasPermission('roles.manage'))
+            || $this->hasPermission('roles.manage');
+    }
+
     public function isSuperAdmin()
     {
         return $this->hasRole('super-admin');

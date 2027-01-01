@@ -106,6 +106,7 @@ Route::middleware(['auth', 'permission:dashboard.view'])->group(function () {
             Route::get('/expenses/create', [AccountingExpenseController::class, 'create'])->name('expenses.create');
             Route::post('/expenses', [AccountingExpenseController::class, 'store'])->name('expenses.store');
             Route::get('/expenses/{expense}', [AccountingExpenseController::class, 'show'])->name('expenses.show');
+            Route::get('/expenses/{expense}/receipt', [AccountingExpenseController::class, 'receipt'])->name('expenses.receipt');
             Route::get('/expenses/{expense}/edit', [AccountingExpenseController::class, 'edit'])->name('expenses.edit');
             Route::put('/expenses/{expense}', [AccountingExpenseController::class, 'update'])->name('expenses.update');
             Route::delete('/expenses/{expense}', [AccountingExpenseController::class, 'destroy'])->name('expenses.destroy');
