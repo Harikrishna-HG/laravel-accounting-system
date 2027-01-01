@@ -65,6 +65,9 @@ php artisan db:seed
 | लेखापाल (accountant)       | `accountant@gmail.com` | `Accountant@123` |
 | लेखापरीक्षक (auditor)      | `auditor@gmail.com`    | `Auditor@123`    |
 
+These passwords are only used when `APP_ENV` is `local` or `testing`. In any other
+environment the seeder gives each account a random password and prints it once.
+
 > Change these before deploying anywhere. They exist for local development only.
 
 ## Development

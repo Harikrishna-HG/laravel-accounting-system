@@ -6,9 +6,15 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
+    /**
+     * The passwords below are published in this repository, so they are only used
+     * in local and testing environments. Anywhere else each new account gets a
+     * random password, printed once while seeding.
+     */
     public function run(): void
     {
         $roles = [
@@ -59,9 +65,16 @@ class UserSeeder extends Seeder
                 continue;
             }
 
+            $password = $user['password'];
+
+            if (! app()->environment(['local', 'testing'])) {
+                $password = Str::password(20, symbols: false);
+                $this->command?->warn("{$user['email']} password: {$password}");
+            }
+
             User::create($attributes + [
                 'email' => $user['email'],
-                'password' => Hash::make($user['password']),
+                'password' => Hash::make($password),
             ]);
         }
     }

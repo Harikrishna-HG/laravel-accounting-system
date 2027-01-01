@@ -18,6 +18,11 @@ class UiCheckSeeder extends Seeder
 {
     public function run(): void
     {
+        // Creates an administrator with a published password.
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('UiCheckSeeder is for local development only.');
+        }
+
         $this->call(RoleAndPermissionSeeder::class);
 
         $role = \App\Models\Role::where('slug', 'admin')->first()
